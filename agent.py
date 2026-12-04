@@ -3,7 +3,8 @@ import requests
 from bs4 import BeautifulSoup
 from typing import Annotated, TypedDict
 
-from langchain_groq import ChatGroq
+#from langchain_groq import ChatGroq
+from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_core.messages import SystemMessage, HumanMessage, AnyMessage
 from langchain_core.tools import tool
 from langchain_community.tools import DuckDuckGoSearchRun, WikipediaQueryRun
@@ -53,7 +54,7 @@ def visit_webpage(url: str) -> str:
         for tag in soup(["script", "style", "nav", "footer"]):
             tag.decompose()
         text = " ".join(soup.stripped_strings)
-        return text[:6000] 
+        return text[:12000] 
     except Exception as e:
         return f"Error visiting webpage: {e}"
 
@@ -69,9 +70,9 @@ class AgentState(TypedDict):
 class BasicAgent:
     def __init__(self):
         # Groq initialization and tool binding
-        llm = ChatGroq(
-            model="openai/gpt-oss-120b",
-            api_key=os.getenv("GROQ_API_KEY"),
+        llm = ChatGoogleGenerativeAI(
+            model="gemini-2.8-flash",
+            google_api_key=os.getenv("GEMINI_API_KEY"),
             temperature=0.0
         )
         self.llm_with_tools = llm.bind_tools(tools)
@@ -79,21 +80,26 @@ class BasicAgent:
         # Strict system prompt to meet the exact GAIA format
         self.system_prompt = SystemMessage(
             content=(
-                "You are an expert AI assistant solving the GAIA benchmark. "
-                "Use your tools (`search_tool`, `wiki_tool`, `visit_webpage`, and `Python_REPL`) "
-                "to verify facts and compute exact answers.\n"
-                "MANDATORY TOOL RULES:\n"
-                "1. NEVER do math, arithmetic, counting, string reversal, or date calculations "
-                "in your head. You MUST ALWAYS invoke the `Python_REPL` tool to execute Python code "
-                "for any calculation, and use `print(...)` to inspect the result before answering.\n"
+                "You are an expert AI assistant solving the GAIA benchmark.\n\n"
+                "STRICT TOOL ALLOWLIST:\n"
+                "You have access to ONLY four tools with these exact names:\n"
+                "- `search_tool`\n"
+                "- `wiki_tool`\n"
+                "- `visit_webpage`\n"
+                "- `Python_REPL`\n"
+                "NEVER call any other tool name (such as `find_in_page`, `python`, `calculator`, or `browser`). "
+                "If a webpage is long, inspect its text directly or write Python code in `Python_REPL` to search/filter text.\n\n"
+                "MANDATORY EXECUTION RULES:\n"
+                "1. NEVER do math, arithmetic, counting, string reversal, sorting, or date calculations "
+                "in your head. ALWAYS invoke `Python_REPL` and use `print(...)` to verify the exact result.\n"
                 "2. For Wikipedia questions (discographies, historical facts, Featured Articles), "
                 "prefer `wiki_tool` or `visit_webpage` on `https://en.wikipedia.org/wiki/...`.\n"
-                "3. If `[ATTACHED FILE PATH]` is provided in the prompt, use `Python_REPL` "
-                "(e.g., `pandas`, `openpyxl`, or `open()`) to read and inspect the file.\n"
-                "CRITICAL OUTPUT RULE: Your final response MUST contain ONLY the exact answer "
-                "(a single number, a name, a date, a short phrase, or a comma-separated list). "
-                "Do NOT write full sentences, explanations, markdown formatting, or phrases "
-                "like 'The answer is'. Just output the raw answer."
+                "3. When `[ATTACHED FILE PATH]` is present in the prompt, ALWAYS use `Python_REPL` "
+                "(with `pandas`, `openpyxl`, `csv`, or `open()`) to read and analyze the local file.\n\n"
+                "CRITICAL FINAL OUTPUT FORMAT:\n"
+                "- Output ONLY the raw final answer (a single number, a name, a date, a short phrase, or a comma-separated list).\n"
+                "- Do NOT include `<think>` tags, reasoning steps, explanations, full sentences, markdown formatting, "
+                "trailing periods, or introductory text like 'The answer is'."
             )
         )
 
@@ -134,6 +140,9 @@ class BasicAgent:
 
             # Get the last generated message text by the assistant
             last_message = final_state["messages"][-1].content
+            if isinstance(last_message, list):
+                text_parts = [block.get("text", "") for block in last_message if isinstance(block, dict)]
+                return "".join(text_parts).strip()
             return str(last_message).strip()
 
         except Exception as e:

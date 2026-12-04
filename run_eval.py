@@ -33,8 +33,8 @@ def download_task_file(task_id: str, file_name: str) -> str | None:
     return os.path.abspath(file_path)
 
 def main():
-    if not os.getenv("GROQ_API_KEY"):
-        print("Error: GROQ_API_KEY not found.")
+    if not os.getenv("GEMINI_API_KEY"):
+        print("Error: GEMINI_API_KEY not found.")
         return
 
     questions_url = f"{DEFAULT_API_URL}/questions"
