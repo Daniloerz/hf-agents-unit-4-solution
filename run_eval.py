@@ -7,7 +7,7 @@ from agent import BasicAgent # Import agent created at agent.py
 DEFAULT_API_URL = "https://agents-course-unit4-scoring.hf.space"
 HF_USERNAME = "daniloerz"
 
-GITHUB_REPO_URL="XXX"
+GITHUB_REPO_URL="https://github.com/Daniloerz/hf-agents-unit-4-solution.git"
 
 def main():
     if not os.getenv("GROQ_API_KEY"):
