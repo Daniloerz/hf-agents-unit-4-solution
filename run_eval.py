@@ -1,4 +1,5 @@
 import os
+import time
 import requests
 import pandas as pd
 from dotenv import load_dotenv
