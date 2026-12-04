@@ -1,13 +1,35 @@
 import os
 import requests
 import pandas as pd
+from dotenv import load_dotenv
 from agent import BasicAgent # Import agent created at agent.py
+
+# Load environment variables from .env
+load_dotenv()
 
 # Configuration
 DEFAULT_API_URL = "https://agents-course-unit4-scoring.hf.space"
 HF_USERNAME = "daniloerz"
-
 GITHUB_REPO_URL="https://github.com/Daniloerz/hf-agents-unit-4-solution.git"
+
+def download_task_file(task_id: str, file_name: str) -> str | None:
+    if not file_name:
+        return None
+    os.makedirs("downloads", exist_ok=True)
+    file_path = os.path.join("downloads", file_name)
+    if not os.path.exists(file_path):
+        url = f"{DEFAULT_API_URL}/files/{task_id}"
+        try:
+            res = requests.get(url, timeout=20)
+            if res.status_code == 200:
+                with open(file_path, "wb") as f:
+                    f.write(res.content)
+            else:
+                return None
+        except Exception as e:
+            print(f"Warning: could not download file {file_name}: {e}")
+            return None
+    return os.path.abspath(file_path)
 
 def main():
     if not os.getenv("GROQ_API_KEY"):
@@ -33,8 +55,16 @@ def main():
     for index, item in enumerate(questions_data, start=1):
         task_id = item.get("task_id")
         question_text = item.get("question")
+        file_name = item.get("file_name", "")
 
+        local_file = download_task_file(task_id,file_name)
+        prompt_for_agent = question_text
+        if local_file:
+            prompt_for_agent += f"\n\n[ATTACHED FILE PATH]: {local_file}"
         print(f"--- Question {index}/{len(questions_data)} (ID: {task_id}) ---")
+
+        if file_name:
+            print(f"Attached file downlowad: {file_name}")
         print(f"Q: {question_text[:100]}...")
 
         # Agent execution
@@ -50,6 +80,8 @@ def main():
             "Question": question_text,
             "Submitted answer": submitted_answer
         })
+
+        time.sleep(3)
 
     # Store local backup in CSV for audit
     pd.DataFrame(results_log).to_csv("resultados_locals.csv", index=False)
